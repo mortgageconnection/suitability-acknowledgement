@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Borrower Suitability Acknowledgement Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<!--
+  Borrower Suitability Acknowledgement Builder - version 1 (2026-12-04)
+  Self-contained. Nothing entered here leaves the browser.
+  PDF rule (see DECISIONS.md #5): the only way to produce a file is the Print
+  <button>, whose click handler calls window.print(). There are no <a href>
+  links, prefetch/preload hints or auto-print calls that could create a file.
+-->
+<style>
+  :root {
+    --navy: #282561;
+    --navy-dark: #1b1944;
+    --gold: #968d78;
+    --light-gold: #f3f2f0;
+    --page-bg: #faf9f6;
+    --border: #e3e0d8;
+    --text: #221f3d;
+    --muted: #65628a;
+    --ok: #166534;
+    --ok-bg: #dcfce7;
+    --warn: #7a5b00;
+    --warn-bg: #fff7e6;
+    --warn-border: #f0d78c;
+    --err: #b91c1c;
+    --err-bg: #fee2e2;
+    --tile-on: #eeedf7;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: "Open Sans", system-ui, sans-serif;
+    font-weight: 400;
+    background: var(--page-bg);
+    margin: 0;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .page { max-width: 1600px; margin: 0 auto; padding: 0 20px 24px 20px; }
+
+  /* ---------- Header ---------- */
+  .fixed-top { background: var(--page-bg); }
+  .header-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0 12px 0; }
+  .logo-banner { display: block; height: 56px; width: auto; }
+  .divider {
+    height: 4px; margin: 0 0 14px 0;
+    background: linear-gradient(90deg, var(--navy) 0%, var(--navy) 60%, var(--gold) 100%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 3% 100%);
+  }
+  .toolbar { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+  .toolbar h1 { font-weight: 600; font-size: 25px; color: var(--navy); margin: 0; }
+  .toolbar .intro { font-weight: 300; font-size: 14px; color: var(--muted); margin: 4px 0 0 0; max-width: 680px; }
+  .toolbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  button {
+    font-family: inherit; font-weight: 600; font-size: 13px;
+    padding: 9px 16px; border-radius: 999px; border: none;
+    background: var(--navy); color: #fff; cursor: pointer;
+  }
+  button:hover { background: var(--navy-dark); }
+  button.secondary { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+  button.secondary:hover { background: var(--light-gold); }
+  button.link-btn { background: none; color: var(--navy); padding: 4px 6px; font-size: 12.5px; text-decoration: underline; }
+  button.link-btn:hover { background: none; color: var(--navy-dark); }
+  button:disabled { background: #c7c4bd; color: #fff; cursor: not-allowed; border-color: #c7c4bd; }
+
+  .view-toggle { display: inline-flex; border: 1px solid var(--navy); border-radius: 999px; overflow: hidden; }
+  .view-toggle button { border-radius: 0; background: #fff; color: var(--navy); padding: 7px 14px; font-size: 12.5px; }
+  .view-toggle button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+  .view-toggle-label { font-size: 12px; color: var(--muted); margin-right: -4px; }
+
+  .gated-btn-wrap { position: relative; display: inline-flex; }
+  .btn-tooltip {
+    display: none; position: absolute; top: calc(100% + 9px); right: 0;
+    background: var(--navy); color: #fff; font-size: 12px; font-weight: 600;
+    padding: 7px 11px; border-radius: 8px; white-space: nowrap; z-index: 30;
+    pointer-events: none; box-shadow: 0 4px 12px rgba(40, 37, 97, 0.18);
+  }
+  .gated-btn-wrap:hover button:disabled + .btn-tooltip { display: block; }
+
+  /* ---------- Panels ---------- */
+  .panel {
+    background: #fff; border: 1px solid var(--border); border-top: 3px solid var(--gold);
+    border-radius: 14px; padding: 16px 18px; margin-bottom: 16px;
+  }
+  .panel-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
+  .panel-heading h2 { font-size: 16.5px; font-weight: 600; color: var(--navy); margin: 0; }
+  .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px;
+    background: var(--navy); color: #fff; font-size: 12.5px; font-weight: 700;
+  }
+  .subhead { font-size: 13px; color: var(--muted); margin: 2px 0 12px 0; }
+  .sidebar-label { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--navy); margin: 0 0 8px 0; }
+
+  /* ---------- Fields ---------- */
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field-wide { grid-column: 1 / -1; }
+  .field > label, .field-label { font-size: 12px; font-weight: 600; color: var(--navy); }
+  .req-star { color: var(--err); margin-left: 2px; }
+  input[type="text"], input[type="date"], input[type="number"], select, textarea {
+    font-family: inherit; font-size: 13.5px; color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; background: #fff; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid rgba(40, 37, 97, 0.25); border-color: var(--navy); }
+  .is-missing { border-color: #e7a0a0 !important; background: #fffafa !important; }
+
+  .parties { display: flex; flex-direction: column; gap: 8px; }
+  .party-row { display: grid; grid-template-columns: 1fr 150px 32px; gap: 8px; align-items: center; }
+  .icon-btn { background: #fff; color: var(--muted); border: 1px solid var(--border); padding: 0; width: 32px; height: 32px; border-radius: 8px; font-size: 16px; line-height: 1; }
+  .icon-btn:hover { background: var(--light-gold); color: var(--err); }
+  .icon-btn:disabled { visibility: hidden; }
+
+  /* ---------- Notices ---------- */
+  .notice-intro { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+  .notice-list { display: flex; flex-direction: column; gap: 8px; }
+  .notice {
+    display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start;
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; font-size: 13.5px; background: #fff;
+  }
+  .notice:hover { border-color: var(--gold); }
+  .notice.on { background: var(--tile-on); border-color: var(--navy); }
+  .notice input { margin-top: 3px; }
+  .notice strong { color: var(--navy); }
+
+  /* ---------- Checklist items: list and tile views ---------- */
+  .items { display: flex; flex-direction: column; gap: 6px; }
+  .item { border: 1px solid transparent; border-radius: 10px; padding: 6px 8px; }
+  .item:hover { background: #fbfaf7; }
+  .item.on { background: var(--tile-on); }
+  .item-main { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; cursor: pointer; }
+  .item-main input { margin-top: 4px; }
+  .item-label { font-size: 13.5px; }
+  .item-hint { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .item-details { margin: 8px 0 4px 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 12px; }
+  .item-details .checks { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 12px; }
+  .item-details .checks label { font-size: 12.5px; display: grid; grid-template-columns: 18px 1fr; gap: 6px; cursor: pointer; }
+
+  .pill { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
+  .pill.req { background: var(--err-bg); color: var(--err); }
+  .pill.req.done { background: var(--ok-bg); color: var(--ok); }
+  .pill.one { background: #e8e6f5; color: var(--navy); }
+
+  .items.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .items.tiles .item { border: 1px solid var(--border); border-radius: 14px; padding: 12px; background: #fff; display: flex; flex-direction: column; }
+  .items.tiles .item:hover { border-color: var(--gold); }
+  .items.tiles .item.on { background: var(--tile-on); border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+  .items.tiles .item.has-open-details { grid-column: 1 / -1; }
+  .items.tiles .item-details { margin-left: 0; }
+
+  .item.flash, .notice.flash, .field.flash, .flash { animation: flash 1.4s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.55); } 100% { box-shadow: 0 0 0 3px rgba(185, 28, 28, 0); } }
+
+  .other-wrap { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+  .other-wrap textarea { margin-top: 6px; min-height: 60px; resize: vertical; }
+  .char-count { font-size: 11.5px; color: var(--muted); text-align: right; }
+
+  .section-toggle {
+    display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13.5px; color: var(--navy);
+    background: var(--light-gold); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; margin-bottom: 10px;
+  }
+  .section-off-note { font-size: 13px; color: var(--muted); font-style: italic; }
+
+  /* ---------- Assessment ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; background: #fff; }
+  .chip:hover { border-color: var(--gold); }
+  .chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .chip.disabled { opacity: 0.45; cursor: not-allowed; }
+  .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .assess-block { margin-bottom: 14px; }
+  .assess-block .field-label { display: block; margin-bottom: 6px; }
+  .alt-row { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 8px; margin-bottom: 6px; align-items: center; }
+
+  /* ---------- Readiness column ---------- */
+  .status-summary { border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .status-summary.ready { background: var(--ok-bg); color: var(--ok); }
+  .status-summary.not-ready { background: var(--err-bg); color: var(--err); }
+  .status-group { margin-bottom: 10px; }
+  .status-group-title { font-size: 12px; font-weight: 700; color: var(--navy); display: flex; justify-content: space-between; }
+  .status-group-title .ok { color: var(--ok); }
+  .status-list { list-style: none; margin: 4px 0 0 0; padding: 0; }
+  .status-list li { margin: 0; }
+  .status-list button { background: none; color: var(--err); text-align: left; font-weight: 400; font-size: 12.5px; padding: 2px 0; border-radius: 0; line-height: 1.35; }
+  .status-list button:hover { text-decoration: underline; background: none; }
+
+  /* ---------- Document (preview + print) ---------- */
+  .preview-frame { background: #e9e7e1; border-radius: 12px; padding: 14px; }
+  .doc { background: #fff; color: #1d1b33; font-size: 11.5px; line-height: 1.5; padding: 30px 32px; box-shadow: 0 2px 10px rgba(40, 37, 97, 0.12); }
+  .doc-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--navy); padding-bottom: 10px; margin-bottom: 12px; }
+  .doc-logo { height: 40px; width: auto; }
+  .doc-title { font-size: 17px; font-weight: 700; color: var(--navy); text-align: right; line-height: 1.25; }
+  .doc-title small { display: block; font-size: 10px; font-weight: 400; color: var(--muted); }
+  .doc-meta { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  .doc-meta td { border: 1px solid #d9d6ce; padding: 4px 7px; vertical-align: top; }
+  .doc-meta td.k { width: 26%; background: #f6f5f1; font-weight: 600; color: var(--navy); }
+  .doc-intro { margin: 0 0 10px 0; }
+  .doc h3 { font-size: 12.5px; color: var(--navy); margin: 14px 0 4px 0; padding-bottom: 2px; border-bottom: 1px solid #d9d6ce; break-after: avoid; page-break-after: avoid; }
+  .doc ul { margin: 0; padding-left: 0; list-style: none; }
+  .doc li { position: relative; padding-left: 16px; margin: 3px 0; break-inside: avoid; page-break-inside: avoid; }
+  .doc li::before { content: "\2713"; position: absolute; left: 0; color: var(--navy); font-weight: 700; }
+  .doc ol { margin: 4px 0; padding-left: 18px; }
+  .doc ol li { padding-left: 2px; }
+  .doc ol li::before { content: none; }
+  .doc .sub-ul { margin: 2px 0 4px 0; }
+  .doc .sub-ul li::before { content: "\2022"; }
+  .doc .ph { color: #a29fb8; font-style: italic; }
+  .doc .lead-in { margin: 4px 0; font-style: italic; color: #3d3a5c; }
+  .doc .kv { margin: 3px 0; }
+  .doc .kv b { color: var(--navy); }
+  .sig-section { break-inside: avoid; page-break-inside: avoid; }
+  .sig-block { border: 1px solid #d9d6ce; border-radius: 6px; padding: 10px 12px 8px 12px; margin: 10px 0; break-inside: avoid; page-break-inside: avoid; }
+  .sig-role { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--navy); margin-bottom: 4px; }
+  .sig-grid { display: grid; grid-template-columns: 2.2fr 1.6fr 1fr; gap: 14px; align-items: end; }
+  .sig-grid.agent { grid-template-columns: 2fr 1.5fr 1fr; }
+  .sig-field .sig-line { border-bottom: 1px solid #1d1b33; min-height: 40px; display: flex; align-items: flex-end; padding-bottom: 2px; font-weight: 600; }
+  .sig-field span { display: block; font-size: 9.5px; color: var(--muted); margin-top: 2px; }
+  .doc-footnote { margin-top: 14px; font-size: 9.5px; color: var(--muted); border-top: 1px solid #d9d6ce; padding-top: 6px; }
+
+  .footer-note { font-size: 12px; color: #a6a3b5; margin: 8px 0 0 0; text-align: center; }
+
+  /* ---------- App-shell layout (desktop) ---------- */
+  .col-status, .col-main, .col-preview { margin-bottom: 16px; }
+
+  @media (min-width: 1150px) {
+    html, body { height: 100%; overflow: hidden; }
+    body { display: flex; flex-direction: column; }
+    .fixed-top { flex: 0 0 auto; box-shadow: 0 2px 10px rgba(40, 37, 97, 0.06); }
+    #mainPage { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; min-height: 0; padding-top: 14px; padding-bottom: 0; width: 100%; }
+    .page-grid { flex: 1 1 auto; display: flex; gap: 18px; overflow: hidden; min-height: 0; }
+    .col-status { flex: 0 0 250px; overflow-y: auto; min-height: 0; }
+    .col-main { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; min-width: 0; min-height: 0; }
+    .details-wrap { flex: 0 0 auto; max-height: 40vh; overflow-y: auto; }
+    #scrollableSteps { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-right: 4px; }
+    .col-preview { flex: 0 0 480px; display: flex; flex-direction: column; min-height: 0; }
+    .preview-frame { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+    .footer-note { flex: 0 0 auto; margin-bottom: 8px; }
+  }
+
+  @media (max-width: 1149px) {
+    .col-preview .preview-frame { max-height: none; }
+  }
+
+  @media (max-width: 639px) {
+    .page { padding: 0 16px 20px 16px; }
+    .party-row { grid-template-columns: 1fr 110px 32px; }
+    .alt-row { grid-template-columns: 1fr 32px; }
+    .alt-row select:nth-child(2) { grid-column: 1 / 2; }
+    .doc { padding: 18px; }
+    .sig-grid, .sig-grid.agent { grid-template-columns: 1fr; }
+    .toolbar-actions { width: 100%; }
+  }
+
+  /* ---------- Print: only the document ---------- */
+  @page { size: letter; margin: 0.6in 0.65in 0.75in 0.65in; }
+
+  @media print {
+    html, body { height: auto !important; overflow: visible !important; display: block !important; background: #fff !important; }
+    .fixed-top, .col-status, .col-main, .footer-note, .col-preview > .sidebar-label { display: none !important; }
+    #mainPage, .page-grid, .col-preview, .preview-frame {
+      display: block !important; overflow: visible !important; height: auto !important; max-height: none !important;
+      padding: 0 !important; margin: 0 !important; background: #fff !important; border-radius: 0 !important; max-width: none !important;
+    }
+    .doc { box-shadow: none !important; padding: 0 !important; font-size: 10pt; }
+    .doc-title { font-size: 15pt; }
+    .doc h3 { font-size: 11pt; }
+    .doc .ph { color: #1d1b33; font-style: normal; }
+    .doc, .doc * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+<style id="printPageStyle"></style>
+</head>
+
+<body>
+
+<div class="fixed-top">
+  <div class="page" style="padding-bottom: 0;">
+    <div class="header-row">
+      <img id="logoImg" class="logo-banner" alt="Brokerage logo" src="data:image/png;base64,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" />
+    </div>
+    <div class="divider"></div>
+    <div class="toolbar">
+      <div>
+        <h1>Borrower Suitability Acknowledgement Builder</h1>
+        <p class="intro">Complete every step. The client's document builds itself on the right. When everything required is done, print it or save it as a PDF for the client and agent to sign.</p>
+      </div>
+      <div class="toolbar-actions">
+        <span class="view-toggle-label">Checkbox style</span>
+        <div class="view-toggle" role="group" aria-label="Checkbox style">
+          <button type="button" data-view="list" aria-pressed="true">List</button>
+          <button type="button" data-view="tiles" aria-pressed="false">Tiles</button>
+        </div>
+        <button id="btnReset" class="secondary" type="button">Reset</button>
+        <div class="gated-btn-wrap">
+          <button id="btnPrint" type="button" disabled>Print / Save PDF</button>
+          <span id="btnPrintTooltip" class="btn-tooltip">Complete the required items</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="mainPage">
+  <div class="page-grid">
+
+    <!-- LEFT: what's left before the PDF unlocks -->
+    <aside class="col-status" aria-label="What's left">
+      <section class="panel">
+        <p class="sidebar-label">Before you can print</p>
+        <div id="statusSummary" class="status-summary not-ready"></div>
+        <div id="statusGroups"></div>
+      </section>
+    </aside>
+
+    <!-- CENTRE: file details (fixed) + steps (scrolling) -->
+    <div class="col-main">
+      <div class="details-wrap">
+        <section class="panel" id="panelDetails">
+          <div class="panel-heading"><span class="step-num">1</span><h2>File details</h2></div>
+          <div class="fields">
+            <div class="field" id="fieldAgent">
+              <label for="agentName">Agent name<span class="req-star">*</span></label>
+              <input id="agentName" type="text" autocomplete="off" placeholder="Your full name" />
+            </div>
+            <div class="field" id="fieldLicence">
+              <label for="agentLicence">Agent licence #</label>
+              <input id="agentLicence" type="text" autocomplete="off" placeholder="Optional; prints on the PDF" />
+            </div>
+            <div class="field" id="fieldApp">
+              <label for="appNumber">Application # (Velocity / Expert)<span class="req-star">*</span></label>
+              <input id="appNumber" type="text" autocomplete="off" placeholder="Enter application #" />
+            </div>
+            <div class="field" id="fieldDate">
+              <label for="docDate">Date<span class="req-star">*</span></label>
+              <input id="docDate" type="date" />
+            </div>
+            <div class="field field-wide" id="fieldProperty">
+              <label for="propertyAddress">Subject property address</label>
+              <input id="propertyAddress" type="text" autocomplete="off" placeholder="Optional; prints on the PDF" />
+            </div>
+            <div class="field field-wide" id="fieldParties">
+              <span class="field-label">Clients signing this document<span class="req-star">*</span></span>
+              <div class="parties" id="partiesList"></div>
+              <div><button type="button" class="link-btn" id="btnAddParty">+ Add another borrower or guarantor</button></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="scrollableSteps">
+        <section class="panel" id="panelNotices">
+          <div class="panel-heading"><span class="step-num">2</span><h2>Agent notices</h2></div>
+          <div class="notice-intro"><strong>Read and tick every notice.</strong> The PDF stays locked until all of them are ticked, and your attestation on the signed document confirms you read them. They reset on every deal.</div>
+          <div class="notice-list" id="noticeList"></div>
+        </section>
+
+        <section class="panel" id="panelAssessment">
+          <div class="panel-heading"><span class="step-num">3</span><h2>Assessment summary</h2></div>
+          <p class="subhead">Record the reasoning behind your recommendation. This prints as a short summary at the top of the client's document.</p>
+          <div id="assessmentContainer"></div>
+        </section>
+
+        <div id="sectionsContainer"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: live document preview (this is exactly what prints) -->
+    <div class="col-preview">
+      <p class="sidebar-label">Client document preview</p>
+      <div class="preview-frame">
+        <div id="doc" class="doc" aria-live="polite"></div>
+      </div>
+    </div>
+
+  </div>
+  <p class="footer-note">This file is self-contained. Nothing you enter is saved or sent anywhere. Version 1 draft: content and wording to be reviewed by compliance.</p>
+</div>
+
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+
+  /* =====================================================================
+     CONFIG
+     ===================================================================== */
+  const FORM_VERSION = "Version 1.0 (December 2026)";
+  // Legal name of the brokerage, printed in the agent's signature block.
+  // Leave empty to print a blank line to be filled in.
+  const BROKERAGE_NAME = "Mortgage Connection";
+  const OTHER_MAX = 400;
+
+  /* =====================================================================
+     AGENT NOTICES - every one must be ticked before printing
+     ===================================================================== */
+  const NOTICES = [
+    { id: "nRequired", html: "<strong>This document is required on every deal.</strong> Compensation will not be paid until a completed copy, signed by the client(s) and you, is in the compliance package and saved to the deal file." },
+    { id: "nNotReplace", html: "<strong>It does not replace any regulator-required form or disclosure.</strong> You must still give every form your province requires, separately. Examples: BC Forms 1A or 2A, 3A and 4; the Saskatchewan Mortgage Disclosure Form; the Nova Scotia Mortgage Brokerage Disclosure Form and Recommendation and Assessment Form; the New Brunswick and Newfoundland and Labrador written disclosure and suitability assessment; Ontario's written disclosures under O. Reg. 188/08; Alberta's RECA written disclosure; Manitoba's written disclosure; and the lender's cost-of-borrowing disclosure." },
+    { id: "nNameForms", html: "<strong>Name the forms you gave.</strong> In Section A, also tick the specific regulator forms you gave the client, so they are named on the signed document." },
+    { id: "nTruthful", html: "<strong>Tick only what you actually discussed and what is true.</strong> Each statement is the client's acknowledgement and your own attestation. Ticking something you did not do is a misrepresentation." },
+    { id: "nMostSuitable", html: "<strong>The standard is \u201cmost suitable\u201d.</strong> The brokerage applies the strictest provincial standard on every file: the recommendation must be the most suitable option available to the client through the brokerage, with your reasons recorded." },
+    { id: "nTiming", html: "<strong>Timing.</strong> Give the required disclosures at least two business days before the client signs or pays anything. A waiver must be separate and in writing. In New Brunswick a waiver is valid only with independent legal advice, a prepayment right, or a two-business-day withdrawal right." },
+    { id: "nChanges", html: "<strong>Material changes.</strong> If anything material changes before funding (income, debts, property, lender, product, rate, fees or terms), complete a new document and have it signed again." },
+    { id: "nEscalate", html: "<strong>Escalate to the principal broker</strong> before proceeding if the client chooses a product you did not recommend, if you have concerns about suitability, if the client will not provide information you need, or if a private file has no credible exit plan." },
+    { id: "nPrivateLicence", html: "<strong>Private and alternative-lender files.</strong> In Ontario, only a Mortgage Agent Level 2 or a Broker may deal with a client who needs a lender that is not a financial institution or NHA-approved." },
+    { id: "nVulnerable", html: "<strong>Vulnerable clients.</strong> If the client seems unsure, does not follow, has a language barrier, or someone else seems to be driving the deal, slow down: meet the client privately, offer an interpreter, and recommend independent legal advice." },
+    { id: "nOtherText", html: "<strong>\u201cOther\u201d lines and figures print exactly as typed.</strong> Keep them factual, write them from the client's point of view, and never make promises or guarantees." },
+    { id: "nCopy", html: "<strong>Give the client a copy</strong> of the signed document, and save the fully signed copy to the deal file (Expert users: export it to Exchange Documents)." }
+  ];
+
+  /* =====================================================================
+     ASSESSMENT SUMMARY - picklists (prints as a short specific summary)
+     ===================================================================== */
+  const PURPOSES = ["Purchase", "Refinance", "Equity take-out", "Debt consolidation", "Renewal", "Switch or transfer to a new lender", "Bridge financing", "Construction or renovation", "Reverse mortgage"];
+  const PRIORITIES = [
+    "the lowest payment", "the lowest total cost", "certainty that my payment won't change",
+    "flexibility to prepay or break the mortgage", "paying off the mortgage quickly", "access to the equity in my property",
+    "getting approved for the financing I need", "a short-term solution until my exit plan is complete", "closing on time"
+  ];
+  const MAX_PRIORITIES = 2;
+  const LENDER_TYPES = ["a bank or credit union", "a monoline (A) lender", "an alternative (B) lender", "a private lender"];
+  const RATE_TYPES = ["fixed-rate", "variable-rate", "adjustable-rate", "open", "interest-only", "combined mortgage and line of credit", "reverse"];
+  const TERMS = ["6-month", "1-year", "2-year", "3-year", "4-year", "5-year", "7-year", "10-year"];
+  const POSITIONS = ["first", "second", "third"];
+  const INSURANCE = ["insured (high-ratio)", "insurable", "uninsured (conventional)"];
+  const ALT_OPTIONS = [
+    "A bank or credit union", "A monoline (A) lender", "An alternative (B) lender", "A private lender",
+    "A fixed-rate mortgage", "A variable- or adjustable-rate mortgage", "A shorter term", "A longer term",
+    "A shorter amortization", "A longer amortization", "Staying with my current lender (renewal)",
+    "A blend-and-extend with my current lender", "A second mortgage behind my current mortgage",
+    "A home equity line of credit", "An unsecured loan or line of credit", "Selling the property",
+    "Waiting, or not borrowing at this time"
+  ];
+  const ALT_REASONS = [
+    "I did not qualify based on income", "I did not qualify based on credit history", "I did not qualify based on the property",
+    "there was not enough equity (loan-to-value too high)", "the lender declined the application", "it has a higher total cost",
+    "the payment is higher than I can comfortably afford", "the payment could rise more than I am comfortable with",
+    "it has a higher penalty or less flexibility to prepay", "its term does not fit my plans",
+    "it could not meet my closing date or timeline", "it does not provide the funds I need",
+    "it is not available through the brokerage's lenders", "I chose not to proceed with it after we discussed it"
+  ];
+  const SUITABLE_REASONS = [
+    "it best meets the priorities I stated", "it has the lowest total cost of the options I qualify for",
+    "it has the lowest payment of the options I qualify for", "it gives me payment certainty for the term",
+    "its prepayment and penalty terms suit my plans", "its term matches how long I plan to keep the mortgage",
+    "it is the only option I currently qualify for", "it meets my closing date or timeline",
+    "it provides the funds I need", "it bridges me to my exit plan at a reasonable cost"
+  ];
+  const MAX_SUITABLE = 3;
+
+  /* =====================================================================
+     NAMED REGULATOR FORMS (decision #22)
+     ===================================================================== */
+  const NAMED_FORMS = [
+    { id: "bc1a2a", label: "BC: Form 1A or 2A (representation)" },
+    { id: "bc3a", label: "BC: Form 3A (disclosure of interests)" },
+    { id: "bc4", label: "BC: Form 4 (remuneration)" },
+    { id: "bc6a", label: "BC: Form 6A (suitability and material risks)" },
+    { id: "skMdf", label: "Saskatchewan: Mortgage Disclosure Form" },
+    { id: "nsDisc", label: "Nova Scotia: Mortgage Brokerage Disclosure Form" },
+    { id: "nsRec", label: "Nova Scotia: Recommendation and Assessment Form" },
+    { id: "nbDisc", label: "New Brunswick: written disclosure and suitability assessment" },
+    { id: "nlDisc", label: "Newfoundland and Labrador: written disclosure and suitability assessment" },
+    { id: "onDisc", label: "Ontario: written disclosures of fees, relationships, material risks and conflicts" },
+    { id: "abDisc", label: "Alberta: brokerage's written disclosure of services, lenders and compensation" },
+    { id: "mbDisc", label: "Manitoba: written disclosure of costs, risks and benefits" }
+  ];
+
+  /* =====================================================================
+     MUTUALLY EXCLUSIVE GROUPS ("pick one")
+     ===================================================================== */
+  const GROUPS = {
+    role: { label: "Who the brokerage acts for", required: true },
+    timing: { label: "Disclosure timing (met or waived)", required: true },
+    decision: { label: "Client agrees with the recommendation, or chose another product", required: true },
+    brokerFee: { label: "Brokerage fee to the client (none, or charged)", required: true },
+    comp: { label: "How the brokerage is paid (lender pays, or no compensation)", required: true },
+    conflict: { label: "Conflicts of interest (none, or disclosed)", required: true },
+    ila: { label: "Independent legal advice obtained or declined", required: false }
+  };
+
+  /* =====================================================================
+     CHECKLIST SECTIONS
+     req: true            -> required whenever the section applies
+     group: "x"           -> member of a pick-one group
+     details: [...]       -> extra fields shown when ticked
+     sentence: string|fn  -> exact wording printed on the client's document
+     showIf: fn           -> item only visible when the condition is met
+     ===================================================================== */
+  const money = (v) => {
+    const n = parseFloat(String(v).replace(/[^0-9.]/g, ""));
+    if (isNaN(n)) return "$" + v;
+    return "$" + n.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+
+  const SECTIONS = [
+    {
+      key: "A", title: "Our relationship and the disclosures you received",
+      subhead: "Who the brokerage acts for, and which disclosures the client received.",
+      items: [
+        { id: "roleBorrowerClient", group: "role", label: "We act for you (the borrower)", sentence: "I was told that the brokerage and my agent act for me as their client in this mortgage, and what services they will provide." },
+        { id: "roleLenderOnly", group: "role", label: "We act for the lender, not you", sentence: "I was told that the brokerage acts for the lender in this mortgage and not for me, that its duty is to the lender, and that I may want my own advice." },
+        { id: "roleBoth", group: "role", label: "We act for both you and the lender", hint: "BC: the Form 8 dual-agency disclosure is required separately.", sentence: "I was told that the brokerage acts for both me and the lender in this mortgage, does not prefer either side's interests, and what that means for me." },
+        { id: "applicationThroughBrokerage", req: true, label: "Application submitted through the brokerage", sentence: "I understand my mortgage application is being submitted to the lender(s) through the brokerage by my licensed agent named above." },
+        {
+          id: "prescribedFormsReceived", req: true, label: "Separate regulator disclosure forms received",
+          hint: "Also tick below the specific forms you gave, so they are named on the document.",
+          details: [{ key: "forms", type: "checks", label: "Forms given to the client (tick all that apply)", options: NAMED_FORMS }],
+          sentence: (v) => {
+            const names = NAMED_FORMS.filter(f => (v.forms || []).includes(f.id)).map(f => f.label);
+            if (!names.length) return "I received and reviewed the separate disclosure forms the brokerage must give me (for example representation, remuneration and interests disclosures), and this acknowledgement does not replace them.";
+            return "I received and reviewed the separate disclosure forms the brokerage must give me, including: " + joinList(names, "; ") + ". This acknowledgement does not replace them.";
+          }
+        },
+        { id: "costOfBorrowingReceived", req: true, label: "Cost of borrowing / APR disclosure received", sentence: "I received the cost of borrowing disclosure for this mortgage, showing the interest rate, APR, total cost of borrowing and all charges, and it was explained to me." },
+        { id: "commitmentReviewed", label: "Commitment letter reviewed with me", sentence: "My agent went through the lender's commitment letter or mortgage offer with me, including its conditions and the date by which they must be met." },
+        { id: "timingMet", group: "timing", label: "Disclosures given at least 2 business days before signing", sentence: "I received the required disclosures at least two business days before signing the mortgage or making any payment, so I had time to review them and ask questions." },
+        { id: "timingWaived", group: "timing", label: "Waiting period waived (separate signed waiver)", hint: "New Brunswick: a waiver is valid only with ILA, a prepayment right, or a 2-business-day withdrawal right.", sentence: "I chose, in a separate signed waiver, to receive some disclosures less than the usual minimum time before signing. I understand this gave me less time to review them." },
+        { id: "estimatesNoted", label: "Some figures are estimates", sentence: "I was told which figures in my disclosures are estimates or based on assumptions, and that the final amounts may differ." },
+        { id: "identityLenderDisclosed", req: true, label: "Lender identified to me", sentence: "I was told who the lender is and what type of lender it is (for example a bank, credit union, trust company, monoline lender or private lender)." }
+      ]
+    },
+    {
+      key: "B", title: "Your goals and circumstances",
+      subhead: "What the client told you, confirmed by the client.",
+      items: [
+        { id: "kycReviewed", req: true, label: "Needs and circumstances reviewed", sentence: "My agent asked about and recorded my income, employment, assets, debts, credit history, the property and my plans, and the summary they took is accurate." },
+        { id: "goalsStated", req: true, label: "Main goals and priorities", sentence: "I told my agent what matters most to me in this mortgage, and the recommendation was based on those priorities." },
+        { id: "holdPeriod", label: "How long I'll keep the property", sentence: "I told my agent how long I expect to keep this property and this mortgage, and about any plans to sell, move, renovate or rent it out." },
+        { id: "lifeChanges", label: "Expected life or income changes", sentence: "I told my agent about changes I expect in the next few years that could affect my finances (for example a job change, retirement, a new child or a separation), or that I do not expect any." },
+        { id: "incomeStability", label: "Income type and stability discussed", sentence: "We discussed how stable my income is (for example salaried, hourly, commission, self-employed, contract, seasonal or probationary) and how a drop in income would affect my ability to pay." },
+        { id: "affordabilityDiscussed", req: true, label: "Payment is affordable", sentence: "We discussed my monthly budget, and I confirm I can afford the mortgage payment together with property taxes, heating, any condo or strata fees and my other debts." },
+        { id: "riskTolerance", label: "Tolerance for payment increases", hint: "Strongly recommended for variable or adjustable rates.", sentence: "I told my agent how much of a payment increase I could manage, and the recommended product reflects that." },
+        { id: "mortgageExperience", label: "My mortgage experience", sentence: "I told my agent about my past experience with mortgages, and I was given explanations suited to my level of experience." },
+        { id: "creditHistoryDisclosed", label: "Credit history disclosed", sentence: "I told my agent about any past bankruptcy, consumer proposal, foreclosure, power of sale, collections or missed payments, or confirmed there were none." },
+        { id: "encumbrancesDisclosed", label: "Existing charges on title disclosed", sentence: "I told my agent about all existing mortgages, lines of credit, liens and arrears (including property tax, condo or strata fee and income tax arrears) relating to the property." },
+        { id: "occupancyConfirmed", label: "Use of property confirmed", sentence: "I confirmed how the property will be used (owner-occupied, partly rented, or rental), and I understand the mortgage was arranged on that basis." },
+        { id: "downPaymentSource", label: "Down payment / closing funds source", sentence: "I told my agent where my down payment and closing funds are coming from, and that information is accurate." },
+        { id: "infoLimited", label: "Client limited the information given", hint: "Escalate to your principal broker before proceeding.", sentence: "I chose not to give my agent some information they asked for. I understand this limits how fully they could assess whether this mortgage suits me." }
+      ]
+    },
+    {
+      key: "C", title: "The recommended mortgage and why",
+      subhead: "The recommendation, the reasons for it, and the client's decision.",
+      items: [
+        { id: "recExplained", req: true, label: "Recommendation explained, out loud and in writing", sentence: "My agent recommended the mortgage described in this document and in my disclosure and commitment documents, and explained, out loud and in writing, why it suits my needs and circumstances." },
+        { id: "recBestOfAvailable", req: true, label: "Most suitable of the options available", sentence: "I was told this is the most suitable mortgage for my needs and circumstances among the options available to me through the brokerage." },
+        { id: "recFeatureLink", req: true, label: "Features match my needs", sentence: "It was explained to me how specific features of this mortgage (such as the rate type, term, amortization, prepayment options and payment) meet the needs and priorities I described." },
+        { id: "recNotLowestCost", label: "Not the lowest-cost option, and why", sentence: "I understand the recommended mortgage is not the lowest-cost option available, and I was told why it was still recommended (for example flexibility, closing date, qualification or penalty terms)." },
+        { id: "recContingent", label: "Depends on conditions I must meet", sentence: "I understand the recommendation depends on certain things happening (for example selling another property, completing renovations, or meeting lender conditions), and I was told what they are." },
+        { id: "amortScheduleGiven", req: true, label: "Amortization schedule (or payment statement) given", sentence: "I received an amortization schedule (or, for interest-only or prepaid loans, a statement of payments and opening and closing balances) and it was explained to me." },
+        { id: "scenariosShown", label: "Payment scenarios shown", sentence: "My agent showed me examples of how my payment or balance could change under different scenarios (for example higher rates at renewal)." },
+        { id: "clientAgreesRec", group: "decision", label: "I agree with the recommendation", sentence: "I agree that the recommended mortgage is appropriate for me, and I understand its features and limitations." },
+        { id: "clientChoseOther", group: "decision", label: "I chose a product that was not recommended", hint: "Escalate to your principal broker. Describe the specific risks in this section's Other line.", sentence: "I chose a mortgage that is different from my agent's recommendation. My agent explained the recommended option, why they recommended it, and the specific risks of my choice, and I accept those risks." },
+        { id: "clientChoseOtherNotSuitable", showIf: () => isChecked("clientChoseOther"), label: "Agent advised my choice may not be suitable", hint: "Principal broker sign-off strongly advised.", sentence: "My agent told me that, in their view, the mortgage I chose may not be suitable for my needs and circumstances, and I decided to go ahead anyway." },
+        { id: "referralOffered", label: "Referred elsewhere", sentence: "I was told the brokerage could not offer a mortgage that fits my needs, and I was referred to another option or provider." }
+      ]
+    },
+    {
+      key: "D", title: "Other options considered",
+      subhead: "Alternatives and the range of lenders. Record the specific alternatives in Step 3.",
+      items: [
+        { id: "altsExplained", req: true, label: "Alternatives explained", sentence: "My agent explained the other mortgage options considered for me and why they were not recommended." },
+        { id: "altsCompared", label: "Options compared side by side", hint: "Required in Newfoundland and Labrador.", sentence: "I was shown a comparison of the options I qualify for, including rate, term, payment, fees and penalties." },
+        { id: "altFixedVsVariable", label: "Fixed vs variable compared", sentence: "We compared fixed-rate and variable- or adjustable-rate options, and I understand the trade-off between payment certainty and possible interest savings." },
+        { id: "altTermLength", label: "Term lengths compared", sentence: "We compared different term lengths, and I understand how the term I chose affects my penalty exposure and when I will face renewal." },
+        { id: "altAmortization", label: "Amortization options compared", sentence: "We compared amortization periods, and I understand that a longer amortization lowers my payment but increases the total interest I pay." },
+        { id: "altStayCurrentLender", label: "Option to stay with current lender", sentence: "We discussed staying with my current lender (for example a renewal, blend-and-extend or a second mortgage behind it) and why that was or was not recommended." },
+        { id: "altHelocOrUnsecured", label: "Other ways to borrow", sentence: "We discussed other ways to meet my need (for example a line of credit, an unsecured loan, or selling the property), and why they were not recommended." },
+        { id: "rangeLimited", req: true, label: "Limits on lenders we can offer", sentence: "I was told that the brokerage can offer products only from the lenders it deals with, and that other lenders' products may be available elsewhere." },
+        { id: "lenderCountDisclosed", label: "Number of lenders last year", hint: "Required in Ontario.", sentence: "I was told how many lenders the brokerage arranged mortgages with in its last fiscal year, and whether the brokerage itself was a lender." },
+        { id: "lenderConcentration", label: "Lender concentration disclosed", sentence: "I was told whether one lender funded a large share of the brokerage's mortgages last year, and if so, which lender." }
+      ]
+    },
+    {
+      key: "E", title: "Key features and material risks",
+      subhead: "Tick every feature and risk you explained.",
+      items: [
+        { id: "materialRisksExplained", req: true, label: "Material risks explained in writing", sentence: "The material risks of this mortgage were explained to me and given to me in writing, and I understand them." },
+        { id: "riskFixedRenewal", label: "Fixed rate: rate may be higher at renewal", sentence: "I understand my rate is fixed only for the term, and my rate and payment at renewal may be higher." },
+        { id: "riskVariablePayment", label: "Variable/adjustable: payment can rise", sentence: "I understand my interest rate can change during the term with the lender's prime rate, and my payment can rise (adjustable-rate) or more of my payment can go to interest (variable-rate with fixed payments)." },
+        { id: "riskTriggerRate", label: "Trigger rate / trigger point", sentence: "I understand that if rates rise enough to reach the trigger point, my payment may no longer cover the interest. My balance could then grow, and the lender may raise my payment or require a lump sum." },
+        { id: "riskNegativeAmortization", label: "Balance can grow (negative amortization)", sentence: "I understand my mortgage balance could increase instead of decrease over time (for example because of the payment structure, capitalized interest or fees), which increases my total debt." },
+        { id: "riskLongAmortization", label: "Long amortization", sentence: "I understand that a longer amortization lowers my payment but means I pay more interest overall and build equity more slowly." },
+        { id: "riskInterestOnly", label: "Interest-only payments", sentence: "I understand my payments cover interest only, my balance will not go down during the term, and the full amount is due at maturity." },
+        { id: "riskCompounding", label: "How interest is calculated", sentence: "I was told how interest on my mortgage is calculated and compounded (for example semi-annually or monthly), and how that affects my cost." },
+        { id: "riskRenewalNotGuaranteed", req: true, label: "Renewal not guaranteed", sentence: "I understand the lender is not required to renew my mortgage at the end of the term, or to renew it at the same rate. If it does not renew, I must repay or refinance, possibly at a higher cost." },
+        { id: "riskPrepaymentPenalty", label: "Penalty for breaking early", hint: "Required for any closed mortgage.", sentence: "I understand that paying off, refinancing or breaking this mortgage before the end of the term (including when selling) can trigger a large prepayment penalty, and I was told how the penalty is calculated." },
+        { id: "riskPenaltyMethod", label: "Penalty uses lender's posted rate", sentence: "I was told that this lender's penalty calculation (for example an interest rate differential based on posted rates) can make the penalty much larger than I might expect." },
+        { id: "prepaymentPrivileges", label: "Prepayment privileges explained", sentence: "I was told what extra payments I can make each year without penalty (lump sums, payment increases, or none if the mortgage is fully closed)." },
+        { id: "portabilityAssumability", label: "Portability / assumability / conversion", sentence: "I was told whether this mortgage can be moved to another property (portability), taken over by a buyer (assumability), or converted to another product, and the conditions that apply." },
+        { id: "collateralCharge", label: "Collateral charge registration", hint: "Check the wording against the lender's product.", sentence: "I understand this mortgage is registered as a collateral charge, which may allow further borrowing from this lender but can make it harder or costlier to switch lenders at renewal or to borrow from another lender against the property." },
+        { id: "subsequentFinancingLimits", label: "Limits on second mortgages", sentence: "I understand that this lender may restrict or prohibit other mortgages or loans secured on the property, and may limit my total combined borrowing against it." },
+        { id: "defaultConsequences", req: true, label: "What happens if I miss payments", sentence: "I understand that missing payments can lead to fees, a demand for full repayment, legal costs and enforcement against the property (such as power of sale or foreclosure), and that I should contact the lender or my agent early if I run into trouble." },
+        { id: "insuredMortgage", label: "Default insurance applies", hint: "Check the wording against the product.", sentence: "I understand this is a high-ratio or insured mortgage, that a mortgage default insurance premium applies and is added to my mortgage (with provincial sales tax on the premium where applicable, payable at closing), and that the insurance protects the lender, not me." },
+        { id: "propertyValueRisk", label: "Property value may fall", sentence: "I understand that if property values fall, I may owe more than my property is worth, and I may find it harder to refinance or sell without bringing in extra money." },
+        { id: "reverseMortgage", label: "Reverse mortgage features", sentence: "I understand this is a reverse mortgage: interest builds up and is added to the balance, the amount owed grows over time and reduces the equity left for me or my estate, and it becomes due when I sell, move out or die, or if I default." },
+        { id: "helocFeatures", label: "Line of credit portion", sentence: "I understand that the line of credit portion has a variable rate, may require interest-only payments, can be reduced or demanded by the lender, and will not be paid down unless I pay more than the minimum." },
+        { id: "cashbackClawback", label: "Cash-back / incentive repayable", sentence: "I understand that any cash-back or incentive on this mortgage may have to be repaid, in whole or in part, if I break the mortgage early." },
+        { id: "specialClauses", label: "Unusual terms explained", hint: "Describe the clauses in this section's Other line.", sentence: "My agent pointed out the unusual or restrictive terms in this mortgage (described in my commitment and below) and explained how they could affect me." }
+      ]
+    },
+    {
+      key: "F", title: "Costs, fees and penalties",
+      subhead: "Every cost, who receives it, and how it is paid.",
+      items: [
+        { id: "allCostsExplained", req: true, label: "Every cost explained", sentence: "Every fee and cost I will pay in connection with this mortgage (lender, brokerage, legal, appraisal, insurance and others) was listed and explained to me, including who receives it." },
+        { id: "costsHowPaid", req: true, label: "How each cost is paid or deducted", sentence: "I was told how each cost will be paid: by me directly, deducted from the mortgage advance, or added to the mortgage balance. I understand that deducted costs mean I receive less than the mortgage amount." },
+        { id: "noBrokerFee", group: "brokerFee", label: "No fee to the brokerage from me", sentence: "I was told that I am not paying the brokerage any fee for arranging this mortgage." },
+        {
+          id: "brokerFeeCharged", group: "brokerFee", label: "Brokerage fee charged to me",
+          details: [{ key: "amount", type: "money", label: "Brokerage fee amount", required: true, placeholder: "e.g. 2,500" }],
+          sentence: (v) => "I was told I am paying the brokerage a fee of " + (v.amount ? money(v.amount) : "[amount]") + " for arranging this mortgage, when it is payable, that it is included in my cost of borrowing and APR, and how it will be paid."
+        },
+        { id: "noUpfrontFee", req: true, label: "No upfront fee taken", sentence: "I was not asked to pay, and have not paid, any advance fee or deposit to the brokerage. Any brokerage fee becomes payable only as set out in my disclosure, once the mortgage is arranged or funded." },
+        { id: "thirdPartyCosts", label: "Third-party costs may be payable", sentence: "I understand I may have to pay some third-party costs (for example appraisal, legal, title insurance or inspection) even if the mortgage does not close, and I was told which ones." },
+        {
+          id: "lenderFee", label: "Lender fee",
+          details: [{ key: "amount", type: "money", label: "Lender fee amount", required: true, placeholder: "e.g. 1,500" }],
+          sentence: (v) => "I was told the lender's fee for this mortgage is " + (v.amount ? money(v.amount) : "[amount]") + ", and whether it is deducted from the advance or paid at closing."
+        },
+        { id: "adminFees", label: "Ongoing admin / service fees", sentence: "I was told about other fees the lender may charge during the term (for example for NSF payments, payment changes, statements, discharge, renewal or extension)." },
+        { id: "dischargeCosts", label: "Discharge / payout costs", sentence: "I understand that paying out this mortgage will involve discharge or payout fees and possibly legal costs, in addition to any prepayment penalty." },
+        { id: "switchCosts", label: "Costs of leaving current lender", sentence: "I was told the costs of leaving my current lender (penalty, discharge fees, and legal and appraisal costs) and how they compare with the savings from this mortgage." },
+        { id: "capitalizedFees", label: "Fees added to balance", sentence: "I understand that some fees are being added to my mortgage balance, so I will pay interest on them." },
+        { id: "holdback", label: "Holdback from advance", sentence: "I understand part of the mortgage will be held back and released only when certain conditions are met, so I will not receive the full amount at closing." },
+        { id: "apr", label: "APR explained", sentence: "It was explained to me that the APR includes the interest rate plus certain fees, and is the best way to compare the full cost of different mortgages." }
+      ]
+    },
+    {
+      key: "G", title: "How we are paid, relationships and conflicts",
+      subhead: "Compensation, incentives, relationships and conflicts of interest.",
+      items: [
+        { id: "lenderPaysBrokerage", group: "comp", label: "Lender pays the brokerage", sentence: "I was told that the brokerage expects to be paid by the lender for arranging this mortgage, who pays it, and how the amount is calculated (or an estimate)." },
+        { id: "noCompensation", group: "comp", label: "No compensation of any kind", sentence: "I was told the brokerage and my agent will receive no payment or benefit of any kind from this mortgage." },
+        { id: "agentIncentives", req: true, label: "Bonuses, trailers, volume incentives", sentence: "I was told whether my agent or the brokerage may receive other incentives in connection with this mortgage (for example volume bonuses, trailer or renewal fees, points, gifts or trips), and from whom." },
+        { id: "incentivesNotDriver", req: true, label: "Pay did not drive the recommendation", sentence: "I was told about the brokerage's compensation early, and that it was not the reason this mortgage was recommended to me." },
+        { id: "higherCommissionDisclosed", label: "Higher-paying option disclosed", sentence: "I was told that the recommended mortgage pays the brokerage more than some other options, and why it is still the right choice for me." },
+        { id: "brokeragePaysOthers", label: "Brokerage pays others", sentence: "I was told whether the brokerage will pay any part of its fee to someone else (for example a co-brokering brokerage or a referral source), who they are, and how the amount is calculated." },
+        { id: "referralFees", label: "Referral fees for other services", sentence: "I was told whether the brokerage receives anything for referring me to others (for example a lawyer, insurer, appraiser or realtor), and what the relationship is." },
+        { id: "paidToBrokerageOnly", label: "Payments go to the brokerage only", sentence: "I understand that any payment for my agent's services goes to the brokerage, not to my agent directly." },
+        { id: "noConflicts", group: "conflict", label: "No conflicts of interest", sentence: "I was told that the brokerage and my agent have no conflict of interest in this mortgage beyond the compensation disclosed above." },
+        { id: "conflictDisclosed", group: "conflict", label: "Conflict disclosed and managed", hint: "Describe the conflict in this section's Other line.", sentence: "I was told about the conflict of interest described below (and in the separate interests disclosure), how it could affect the advice I receive, and how the brokerage is managing it." },
+        { id: "relatedPartyLender", label: "Lender is related to us", sentence: "I was told that the lender is the brokerage, my agent, or a person or company related to them (such as a family member, co-worker, owner or director), and I understand this is a conflict of interest." },
+        { id: "lenderOwnsBrokerage", label: "Lender owns the brokerage", sentence: "I was told that a lender or private investor owns all or part of the brokerage, and who it is." },
+        { id: "agentOtherRole", label: "Agent also has another role", sentence: "I was told that my agent also acts in another role in my transaction (for example as my real estate agent or as the lender), and how they get paid for each role." },
+        { id: "relationshipWithLender", req: true, label: "Brokerage relationship with the lender", sentence: "I was told about the brokerage's relationship with the recommended lender." }
+      ]
+    },
+    {
+      key: "H", title: "Private, bridge and alternative lending", optional: "private",
+      toggleLabel: "This file involves private, bridge or alternative-lender financing",
+      subhead: "Only for private, bridge or alternative-lender files. When switched on, the items marked Required must be ticked.",
+      items: [
+        { id: "privateWhy", req: true, label: "Why private/alternative lending is needed", sentence: "I was told why I need a private or alternative lender for this mortgage instead of a bank, credit union or other lower-cost lender, and I agree with that reason." },
+        { id: "privateDeclined", label: "Declined or unlikely at lower-cost lenders", sentence: "I understand that I do not currently qualify with, or was declined by, lower-cost lenders (such as banks, credit unions or NHA-approved lenders), for the reasons my agent explained." },
+        { id: "privateHigherCost", req: true, label: "Higher cost than a bank mortgage", sentence: "I understand this mortgage costs much more than a bank mortgage, through a higher interest rate and fees, and that its default terms can be stricter." },
+        { id: "privatePropertyBased", label: "Approved on property value", sentence: "I understand the lender approved this mortgage mainly on the value of my property rather than my ability to repay, and that this does not mean the payments are affordable for me." },
+        { id: "privateShortTerm", req: true, label: "Short-term solution only", sentence: "I understand this is a short-term solution that may not be sustainable over the long term." },
+        {
+          id: "exitPlan", req: true, label: "Exit plan agreed",
+          details: [
+            { key: "how", type: "select", label: "Exit by", required: true, options: ["selling the property", "refinancing with a lower-cost lender", "refinancing with another lender", "repaying from other funds"] },
+            { key: "date", type: "date", label: "Target date (optional)" }
+          ],
+          sentence: (v) => "My agent and I discussed a realistic plan to repay this mortgage by the end of the term, by " + (v.how || "[exit plan]") + (v.date ? ", targeted for " + fmtDate(v.date) : "") + ", and the steps I need to take."
+        },
+        { id: "exitConditions", label: "Exit depends on conditions", sentence: "I understand my exit plan depends on things that may not happen (for example a sale closing, a minimum credit score, time in my job, or the property value holding), and I was told what they are." },
+        { id: "exitFails", req: true, label: "If the exit plan fails", sentence: "I understand that if my exit plan does not work by maturity, the lender may refuse to renew or may charge renewal or extension fees and a higher rate, and I may have to sell the property." },
+        { id: "extensionLimited", label: "Extension recommended only on a limited basis", sentence: "I was told my agent would recommend renewing or extending this mortgage only on a limited basis, because repeated private financing can use up my equity." },
+        { id: "equityDepletion", req: true, label: "Equity can run out", sentence: "I understand that interest, fees and renewal costs can reduce my equity over time, and I was told roughly when my equity could be used up if I stay in private financing. If that continues, I could owe as much as or more than my property is worth." },
+        { id: "equityAtMaturity", label: "Estimated equity at maturity", sentence: "I was shown an estimate of what I will owe and how much equity I will have left at maturity." },
+        { id: "prepaidInterest", label: "Interest prepaid from the advance", sentence: "I understand that some or all of the interest is being prepaid out of the mortgage advance, so I receive less money at closing and pay interest on the full amount." },
+        { id: "paymentStatement", req: true, label: "Statement of payments and balances", sentence: "I received a statement showing how my payments will be applied over the term, my opening and closing balance, and the maturity date." },
+        { id: "balloonAtMaturity", label: "Full balance due at maturity", sentence: () => "I understand the full balance is due on the maturity date" + (getVal("aMaturity") ? " (" + fmtDate(getVal("aMaturity")) + ")" : " shown in my commitment") + ", and that I must repay or refinance it by then." },
+        { id: "enforcementTimeline", req: true, label: "Default triggers and timelines", sentence: "I was told what counts as a default under this mortgage, how quickly the lender can begin enforcement (for example a demand letter, power of sale or foreclosure) after missed payments, and the costs I would face." },
+        { id: "paymentMethod", label: "How payments are made", sentence: "I was told how my payments must be made (for example pre-authorized debit, post-dated cheques or e-transfer) and what happens if a payment fails, including any NSF fee." },
+        { id: "lenderIdentityPrivate", req: true, label: "Lender's identity and background", sentence: "I was told who the private lender is, about their lending experience, and, where known, where their funds come from." },
+        { id: "mortgageAdministrator", label: "Who administers the mortgage", sentence: "I was told who will administer this mortgage (collect payments and send statements), and how to contact them." },
+        { id: "secondPosition", label: "Ranks behind another mortgage", sentence: "I understand this mortgage ranks behind an existing mortgage on my property, that I must keep both in good standing, and that a default on either can lead to enforcement by either lender." },
+        { id: "arrearsPayout", label: "Paying out arrears", sentence: "I understand that part of this mortgage will be used to pay arrears (for example mortgage, property tax, condo or strata fee, or income tax arrears), and that the reasons for those arrears need to be addressed to avoid repeating them." },
+        { id: "bridgeSaleDependency", label: "Bridge depends on a sale", sentence: "I understand this bridge financing depends on the sale of my other property closing as expected, and that if the sale is delayed or falls through, I may face extra interest, fees or the need for other financing." },
+        { id: "brokerageActsForLender", label: "Brokerage acts for the private lender", sentence: "I was told in writing that the brokerage is acting for the private lender in this mortgage and must act in the lender's best interests, which may conflict with mine." },
+        { id: "ilaPrivateRecommended", label: "Independent legal advice strongly recommended", sentence: "My agent strongly recommended that I get independent legal advice on this private mortgage before signing." }
+      ]
+    },
+    {
+      key: "I", title: "Renewal or switch", optional: "renewal",
+      toggleLabel: "This file is a renewal or a switch to a new lender",
+      subhead: "Only for renewals and switches. A renewal is a new decision and needs its own assessment.",
+      items: [
+        { id: "renewalReassessed", req: true, label: "Circumstances re-reviewed for renewal", sentence: "I understand a renewal is a new decision. My agent reviewed my current circumstances, goals and any changes since my last mortgage before recommending this renewal." },
+        { id: "renewalCompared", label: "Renewal offer compared with the market", sentence: "My agent compared my current lender's renewal offer with other options available to me, and explained the result." },
+        { id: "renewalSwitchCosts", label: "Costs of switching at renewal", sentence: "I was told what it would cost to move my mortgage to another lender at renewal (for example legal, appraisal or discharge costs), and that some lenders cover these costs." },
+        { id: "renewalPaymentChange", label: "Payment change at renewal", sentence: "I was told how my payment will change at renewal and why." },
+        { id: "renewalAutoRisk", label: "Risk of automatic renewal", sentence: "I understand that if I do not act before maturity, some lenders may renew my mortgage automatically on terms I did not choose, or at a higher rate." },
+        { id: "renewalCompensation", req: true, label: "Pay on renewal disclosed", sentence: "I was told whether the brokerage or my agent is paid for arranging this renewal (for example a renewal fee or trailer from the lender)." },
+        { id: "renewalPrivateExtension", label: "Private renewal or extension", sentence: "I understand that renewing or extending this private mortgage involves new fees and continued high interest that reduce my equity, and I was told why renewal is still recommended over refinancing or selling." },
+        { id: "renewalLenderMayRefuse", label: "Lender may refuse the next renewal", sentence: "I understand the lender may refuse to renew again at the end of this term, and we discussed what I would do in that case." }
+      ]
+    },
+    {
+      key: "J", title: "Your understanding, support and independent advice",
+      subhead: "Understanding, language, pressure and independent advice.",
+      items: [
+        { id: "plainLanguage", req: true, label: "Explained in plain language", sentence: "The information in this document and my disclosures was explained to me in plain language that I understood." },
+        { id: "questionsAnswered", req: true, label: "Questions answered", sentence: "I had the chance to ask questions, and my agent answered them to my satisfaction." },
+        { id: "timeToReview", req: true, label: "Time to review, not rushed", sentence: "I was given enough time to review this document and my disclosures before signing, and I did not feel rushed." },
+        { id: "explainBack", label: "I can explain the key terms back", hint: "Recommended for first-time or vulnerable clients.", sentence: "I was able to explain back to my agent, in my own words, my rate, payment, term, amortization, penalty and what happens at renewal." },
+        { id: "interpreterOffered", label: "Interpreter or support person offered", sentence: "I was offered an interpreter or support person because English is not my first language, and I either used one or chose not to." },
+        { id: "interpreterUsed", label: "Interpreter used", sentence: "An interpreter I trust helped me understand this document and my mortgage, and I understood the explanations given through them." },
+        { id: "metAlone", label: "Met with my agent privately", hint: "Recommended when a third party is involved in the deal.", sentence: "I met with my agent without other people present for at least part of our discussion, and I confirm no one is pressuring me to take this mortgage." },
+        { id: "noThirdPartyBenefit", label: "No one else benefits from the funds", hint: "Recommended for refinances and equity take-outs.", sentence: "I confirm that no one other than me (and any co-borrower) is receiving the mortgage funds, except as I have told my agent." },
+        { id: "ilaRecommended", req: true, label: "Independent advice recommended", sentence: "I was told I can, and was encouraged to, get independent legal or financial advice before signing." },
+        { id: "ilaObtained", group: "ila", label: "I obtained independent legal advice", sentence: "I obtained independent legal advice on this mortgage before signing." },
+        { id: "ilaDeclined", group: "ila", label: "I declined independent advice", sentence: "I was encouraged to get independent legal or financial advice and chose not to." },
+        { id: "ilaReverseObtained", showIf: () => isChecked("reverseMortgage"), label: "Lawyer's ILA statement (reverse mortgage)", hint: "Required in Ontario for reverse mortgages.", sentence: "I gave the brokerage a statement signed by a lawyer confirming that the lawyer gave me independent legal advice about this reverse mortgage." },
+        { id: "financialPlannerSuggested", label: "Budget or credit help suggested", sentence: "My agent suggested I get help with budgeting, debt or credit from a qualified adviser." },
+        { id: "complaintsInfo", label: "How to raise a concern", sentence: "I was told how to raise a concern with the brokerage, and that I can contact the provincial regulator." }
+      ]
+    },
+    {
+      key: "K", title: "Guarantor acknowledgement", optional: "guarantor",
+      subhead: "Applies automatically when a guarantor is added in Step 1. These statements are confirmed by each guarantor.",
+      autoNote: "Add a party with the role \u201cGuarantor\u201d in Step 1 to use this section.",
+      items: [
+        { id: "gResponsible", req: true, label: "Fully responsible if the borrower doesn't pay", sentence: "I understand that as a guarantor I am fully responsible for repaying this mortgage, including interest, fees and enforcement costs, if the borrower does not pay." },
+        { id: "gNoOwnership", label: "Guarantee gives no ownership", sentence: "I understand that guaranteeing this mortgage does not give me any ownership interest in the property, unless I am also registered on title." },
+        { id: "gCredit", label: "May affect my credit and borrowing", sentence: "I understand that this guarantee may appear on my credit report and can affect my ability to borrow in the future." },
+        { id: "gContinues", label: "Continues through renewals and changes", sentence: "I understand my guarantee may continue through renewals, extensions or changes to the mortgage unless the lender releases me in writing." },
+        { id: "gIla", req: true, label: "Independent legal advice recommended", sentence: "I was encouraged to get independent legal advice before signing the guarantee, separately from the borrower." },
+        { id: "gVoluntary", req: true, label: "Giving the guarantee voluntarily", sentence: "I am giving this guarantee voluntarily, and I am not under pressure from the borrower or anyone else." }
+      ]
+    }
+  ];
+
+  /* =====================================================================
+     HELPERS
+     ===================================================================== */
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function fmtDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (!m) return iso || "";
+    return MONTHS[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10) + ", " + m[1];
+  }
+  function joinList(arr, sep) {
+    if (arr.length <= 1) return arr.join("");
+    if (sep === "; ") return arr.join("; ");
+    return arr.slice(0, -1).join(", ") + " and " + arr[arr.length - 1];
+  }
+  function getVal(id) { const el = $(id); return el ? el.value.trim() : ""; }
+  function todayISO() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  const ITEM_INDEX = {};
+  SECTIONS.forEach(sec => sec.items.forEach(it => { ITEM_INDEX[it.id] = { item: it, section: sec }; }));
+
+  function isVisible(it) { return !it.showIf || it.showIf(); }
+  function isChecked(id) {
+    const cb = $("cb-" + id);
+    if (!cb || !cb.checked) return false;
+    const entry = ITEM_INDEX[id];
+    return entry ? isVisible(entry.item) && sectionActive(entry.section) : true;
+  }
+
+  /* =====================================================================
+     STATE outside the DOM checkboxes
+     ===================================================================== */
+  let parties = [{ name: "", role: "Borrower" }];
+  const sectionOn = { private: false, renewal: false };
+  let alternatives = [{ option: "", reason: "" }];
+  let dirty = false;
+
+  function sectionActive(sec) {
+    if (!sec.optional) return true;
+    if (sec.optional === "guarantor") return parties.some(p => p.role === "Guarantor");
+    return !!sectionOn[sec.optional];
+  }
+
+  /* =====================================================================
+     RENDER: parties
+     ===================================================================== */
+  function renderParties() {
+    const list = $("partiesList");
+    list.innerHTML = "";
+    parties.forEach((p, i) => {
+      const row = document.createElement("div");
+      row.className = "party-row";
+      row.innerHTML =
+        '<input type="text" autocomplete="off" placeholder="Full legal name" aria-label="Client full name" value="' + esc(p.name) + '" data-pi="' + i + '" id="partyName' + i + '" />' +
+        '<select aria-label="Role" data-pr="' + i + '">' +
+        ["Borrower", "Co-borrower", "Guarantor"].map(r => '<option' + (p.role === r ? " selected" : "") + ">" + r + "</option>").join("") +
+        "</select>" +
+        '<button type="button" class="icon-btn" title="Remove" aria-label="Remove this person" data-rm="' + i + '"' + (parties.length === 1 ? " disabled" : "") + ">&times;</button>";
+      list.appendChild(row);
+    });
+  }
+  $("partiesList").addEventListener("input", (e) => {
+    const i = e.target.dataset.pi;
+    if (i !== undefined) { parties[i].name = e.target.value; onChange(); }
+  });
+  $("partiesList").addEventListener("change", (e) => {
+    const i = e.target.dataset.pr;
+    if (i !== undefined) { parties[i].role = e.target.value; refreshSections(); onChange(); }
+  });
+  $("partiesList").addEventListener("click", (e) => {
+    const i = e.target.dataset.rm;
+    if (i !== undefined && parties.length > 1) { parties.splice(Number(i), 1); renderParties(); refreshSections(); onChange(); }
+  });
+  $("btnAddParty").addEventListener("click", () => {
+    parties.push({ name: "", role: "Co-borrower" });
+    renderParties(); onChange();
+    const el = $("partyName" + (parties.length - 1)); if (el) el.focus();
+  });
+
+  /* =====================================================================
+     RENDER: notices
+     ===================================================================== */
+  function renderNotices() {
+    $("noticeList").innerHTML = NOTICES.map(n =>
+      '<label class="notice" id="notice-' + n.id + '"><input type="checkbox" id="nt-' + n.id + '" /><span>' + n.html + "</span></label>"
+    ).join("");
+  }
+  $("noticeList").addEventListener("change", (e) => {
+    const lab = e.target.closest(".notice"); if (lab) lab.classList.toggle("on", e.target.checked);
+    onChange();
+  });
+
+  /* =====================================================================
+     RENDER: assessment summary
+     ===================================================================== */
+  const opt = (arr, ph) => '<option value="">' + esc(ph) + "</option>" + arr.map(a => '<option value="' + esc(a) + '">' + esc(a.charAt(0).toUpperCase() + a.slice(1)) + "</option>").join("");
+  function chipsHTML(name, arr) {
+    return '<div class="chips" data-chips="' + name + '">' + arr.map((a, i) =>
+      '<label class="chip"><input type="checkbox" name="' + name + '" value="' + esc(a) + '" id="' + name + i + '" />' + esc(a.charAt(0).toUpperCase() + a.slice(1)) + "</label>"
+    ).join("") + "</div>";
+  }
+  function renderAssessment() {
+    $("assessmentContainer").innerHTML =
+      '<div class="assess-block field" id="blkPurpose"><label class="field-label" for="aPurpose">Purpose of the mortgage<span class="req-star">*</span></label>' +
+        '<select id="aPurpose" style="max-width:340px">' + opt(PURPOSES.map(p => p), "Select the purpose") + "</select></div>" +
+      '<div class="assess-block" id="blkPriorities"><span class="field-label">What matters most to the client (pick up to ' + MAX_PRIORITIES + ')<span class="req-star">*</span></span>' + chipsHTML("aPriority", PRIORITIES) + "</div>" +
+      '<div class="assess-block" id="blkProduct"><span class="field-label">Recommended mortgage<span class="req-star">*</span></span>' +
+        '<div class="fields">' +
+          '<div class="field"><label for="aLenderType">Lender type<span class="req-star">*</span></label><select id="aLenderType">' + opt(LENDER_TYPES, "Select") + "</select></div>" +
+          '<div class="field"><label for="aRateType">Rate / product type<span class="req-star">*</span></label><select id="aRateType">' + opt(RATE_TYPES, "Select") + "</select></div>" +
+          '<div class="field"><label for="aTerm">Term<span class="req-star">*</span></label><select id="aTerm">' + opt(TERMS, "Select") + "</select></div>" +
+          '<div class="field"><label for="aAmort">Amortization (years)</label><input id="aAmort" type="number" min="1" max="40" step="1" placeholder="e.g. 25" /></div>' +
+          '<div class="field"><label for="aPosition">Position</label><select id="aPosition">' + opt(POSITIONS, "Select") + "</select></div>" +
+          '<div class="field"><label for="aInsurance">Insurance</label><select id="aInsurance">' + opt(INSURANCE, "Select") + "</select></div>" +
+          '<div class="field"><label for="aLender">Lender name</label><input id="aLender" type="text" autocomplete="off" placeholder="Optional" /></div>' +
+          '<div class="field"><label for="aAmount">Mortgage amount</label><input id="aAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="Optional, e.g. 450,000" /></div>' +
+          '<div class="field"><label for="aRate">Interest rate (%)</label><input id="aRate" type="text" inputmode="decimal" autocomplete="off" placeholder="Optional, e.g. 4.89" /></div>' +
+          '<div class="field"><label for="aMaturity">Maturity date</label><input id="aMaturity" type="date" /></div>' +
+        "</div></div>" +
+      '<div class="assess-block" id="blkAlts"><span class="field-label">Other options considered and why each was not recommended<span class="req-star">*</span></span><div id="altRows"></div>' +
+        '<button type="button" class="link-btn" id="btnAddAlt">+ Add another option</button></div>' +
+      '<div class="assess-block" id="blkSuitable"><span class="field-label">Why this is the most suitable option (pick 1 to ' + MAX_SUITABLE + ')<span class="req-star">*</span></span>' + chipsHTML("aSuitable", SUITABLE_REASONS) + "</div>";
+    renderAlts();
+    $("btnAddAlt").addEventListener("click", () => { alternatives.push({ option: "", reason: "" }); renderAlts(); onChange(); });
+  }
+  function renderAlts() {
+    $("altRows").innerHTML = alternatives.map((a, i) =>
+      '<div class="alt-row">' +
+        '<select data-ao="' + i + '" aria-label="Option considered">' + '<option value="">Option considered</option>' + ALT_OPTIONS.map(o => '<option' + (a.option === o ? " selected" : "") + ">" + esc(o) + "</option>").join("") + "</select>" +
+        '<select data-ar="' + i + '" aria-label="Why it was not recommended">' + '<option value="">Why it was not recommended</option>' + ALT_REASONS.map(o => '<option value="' + esc(o) + '"' + (a.reason === o ? " selected" : "") + ">" + esc(o.charAt(0).toUpperCase() + o.slice(1)) + "</option>").join("") + "</select>" +
+        '<button type="button" class="icon-btn" aria-label="Remove this option" data-arm="' + i + '"' + (alternatives.length === 1 ? " disabled" : "") + ">&times;</button>" +
+      "</div>"
+    ).join("");
+  }
+  $("assessmentContainer").addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.ao !== undefined) alternatives[t.dataset.ao].option = t.value;
+    if (t.dataset.ar !== undefined) alternatives[t.dataset.ar].reason = t.value;
+    if (t.name === "aPriority" || t.name === "aSuitable") updateChipLimits();
+    onChange();
+  });
+  $("assessmentContainer").addEventListener("input", (e) => { if (e.target.tagName === "INPUT") onChange(); });
+  $("assessmentContainer").addEventListener("click", (e) => {
+    const i = e.target.dataset.arm;
+    if (i !== undefined && alternatives.length > 1) { alternatives.splice(Number(i), 1); renderAlts(); onChange(); }
+  });
+  function chipValues(name) { return Array.from(document.querySelectorAll('input[name="' + name + '"]:checked')).map(c => c.value); }
+  function updateChipLimits() {
+    [["aPriority", MAX_PRIORITIES], ["aSuitable", MAX_SUITABLE]].forEach(([name, max]) => {
+      const boxes = document.querySelectorAll('input[name="' + name + '"]');
+      const count = chipValues(name).length;
+      boxes.forEach(b => {
+        b.disabled = !b.checked && count >= max;
+        b.closest(".chip").classList.toggle("on", b.checked);
+        b.closest(".chip").classList.toggle("disabled", b.disabled);
+      });
+    });
+  }
+
+  /* =====================================================================
+     RENDER: checklist sections
+     ===================================================================== */
+  const LETTER_STEPS = {};
+  function renderSections() {
+    const container = $("sectionsContainer");
+    container.innerHTML = "";
+    SECTIONS.forEach((sec, idx) => {
+      LETTER_STEPS[sec.key] = idx + 4;
+      const panel = document.createElement("section");
+      panel.className = "panel";
+      panel.id = "section-" + sec.key;
+      let html = '<div class="panel-heading"><span class="step-num">' + (idx + 4) + "</span><h2>" + esc(sec.title) + (sec.optional ? ' <span class="pill one">Optional</span>' : "") + "</h2></div>" +
+        '<p class="subhead">' + esc(sec.subhead) + "</p>";
+      if (sec.optional && sec.optional !== "guarantor") {
+        html += '<label class="section-toggle"><input type="checkbox" id="toggle-' + sec.optional + '" /> ' + esc(sec.toggleLabel) + "</label>";
+      }
+      if (sec.optional === "guarantor") {
+        html += '<p class="section-off-note" id="autoNote-' + sec.key + '">' + esc(sec.autoNote) + "</p>";
+      }
+      html += '<div class="section-body" id="body-' + sec.key + '"><div class="items" id="items-' + sec.key + '"></div>' +
+        '<div class="other-wrap"><label class="item-main"><input type="checkbox" id="other-cb-' + sec.key + '" /><span class="item-label">Other (type your own statement for this section)</span></label>' +
+        '<div id="other-box-' + sec.key + '" hidden><textarea id="other-' + sec.key + '" maxlength="' + OTHER_MAX + '" placeholder="Write a complete sentence from the client\'s point of view, e.g. \u201cI understand that\u2026\u201d"></textarea><div class="char-count" id="other-count-' + sec.key + '">0 / ' + OTHER_MAX + "</div></div></div></div>";
+      panel.innerHTML = html;
+      container.appendChild(panel);
+
+      const itemsEl = panel.querySelector("#items-" + sec.key);
+      sec.items.forEach(it => itemsEl.appendChild(renderItem(it)));
+    });
+    applyView(currentView);
+    refreshSections();
+  }
+
+  function renderItem(it) {
+    const wrap = document.createElement("div");
+    wrap.className = "item";
+    wrap.id = "item-" + it.id;
+    const sentencePreview = typeof it.sentence === "string" ? it.sentence : "";
+    let pills = "";
+    if (it.req) pills += '<span class="pill req" data-reqpill="' + it.id + '">Required</span>';
+    if (it.group) pills += '<span class="pill one" title="' + esc(GROUPS[it.group].label) + '">Pick one</span>';
+    wrap.innerHTML =
+      '<label class="item-main"' + (sentencePreview ? ' title="Prints as: ' + esc(sentencePreview) + '"' : "") + '>' +
+        '<input type="checkbox" id="cb-' + it.id + '" data-item="' + it.id + '" />' +
+        '<span><span class="item-label">' + esc(it.label) + "</span>" + pills +
+        (it.hint ? '<span class="item-hint">' + esc(it.hint) + "</span>" : "") + "</span>" +
+      "</label>";
+    if (it.details) {
+      const d = document.createElement("div");
+      d.className = "item-details";
+      d.id = "details-" + it.id;
+      d.hidden = true;
+      d.innerHTML = it.details.map(f => detailFieldHTML(it, f)).join("");
+      wrap.appendChild(d);
+    }
+    return wrap;
+  }
+
+  function detailFieldHTML(it, f) {
+    const id = "d-" + it.id + "-" + f.key;
+    const star = f.required ? '<span class="req-star">*</span>' : "";
+    if (f.type === "checks") {
+      return '<div class="checks"><span class="field-label" style="grid-column:1/-1">' + esc(f.label) + "</span>" +
+        f.options.map(o => '<label><input type="checkbox" data-detail-of="' + it.id + '" data-key="' + f.key + '" value="' + o.id + '" />' + esc(o.label) + "</label>").join("") + "</div>";
+    }
+    if (f.type === "select") {
+      return '<div class="field"><label for="' + id + '">' + esc(f.label) + star + '</label><select id="' + id + '" data-detail-of="' + it.id + '" data-key="' + f.key + '"><option value="">Select</option>' +
+        f.options.map(o => '<option value="' + esc(o) + '">' + esc(o.charAt(0).toUpperCase() + o.slice(1)) + "</option>").join("") + "</select></div>";
+    }
+    const type = f.type === "date" ? "date" : "text";
+    const extra = f.type === "money" ? ' inputmode="decimal"' : "";
+    return '<div class="field"><label for="' + id + '">' + esc(f.label) + star + '</label><input id="' + id + '" type="' + type + '"' + extra + ' autocomplete="off" placeholder="' + esc(f.placeholder || "") + '" data-detail-of="' + it.id + '" data-key="' + f.key + '" /></div>';
+  }
+
+  function detailValues(it) {
+    const v = {};
+    (it.details || []).forEach(f => {
+      if (f.type === "checks") {
+        v[f.key] = Array.from(document.querySelectorAll('input[data-detail-of="' + it.id + '"][data-key="' + f.key + '"]:checked')).map(c => c.value);
+      } else {
+        const el = $("d-" + it.id + "-" + f.key);
+        v[f.key] = el ? el.value.trim() : "";
+      }
+    });
+    return v;
+  }
+  function sentenceFor(it) {
+    return typeof it.sentence === "function" ? it.sentence(detailValues(it)) : it.sentence;
+  }
+
+  const sectionsEl = $("sectionsContainer");
+  sectionsEl.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.item) {
+      const it = ITEM_INDEX[t.dataset.item].item;
+      // Pick-one groups behave like radio buttons
+      if (t.checked && it.group) {
+        SECTIONS.forEach(s => s.items.forEach(o => {
+          if (o.group === it.group && o.id !== it.id) { const cb = $("cb-" + o.id); if (cb) cb.checked = false; }
+        }));
+      }
+      refreshItems();
+    }
+    if (t.id && t.id.startsWith("toggle-")) {
+      sectionOn[t.id.replace("toggle-", "")] = t.checked;
+      refreshSections();
+    }
+    if (t.id && t.id.startsWith("other-cb-")) {
+      const key = t.id.replace("other-cb-", "");
+      $("other-box-" + key).hidden = !t.checked;
+      if (t.checked) $("other-" + key).focus();
+    }
+    onChange();
+  });
+  sectionsEl.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.id && t.id.startsWith("other-") && t.tagName === "TEXTAREA") {
+      $("other-count-" + t.id.replace("other-", "")).textContent = t.value.length + " / " + OTHER_MAX;
+    }
+    onChange();
+  });
+
+  function refreshItems() {
+    SECTIONS.forEach(sec => sec.items.forEach(it => {
+      const wrap = $("item-" + it.id);
+      const cb = $("cb-" + it.id);
+      const visible = isVisible(it);
+      wrap.hidden = !visible;
+      if (!visible && cb.checked) cb.checked = false;
+      wrap.classList.toggle("on", cb.checked);
+      const det = $("details-" + it.id);
+      if (det) {
+        det.hidden = !cb.checked;
+        wrap.classList.toggle("has-open-details", cb.checked);
+      }
+    }));
+  }
+
+  function refreshSections() {
+    SECTIONS.forEach(sec => {
+      const active = sectionActive(sec);
+      const body = $("body-" + sec.key);
+      if (body) body.hidden = !active;
+      if (sec.optional === "guarantor") {
+        const note = $("autoNote-" + sec.key);
+        if (note) note.hidden = active;
+      }
+    });
+    refreshItems();
+  }
+
+  /* =====================================================================
+     CHECKBOX VIEW: list or tiles (remembered per browser, convenience only)
+     ===================================================================== */
+  let currentView = "list";
+  try { const saved = localStorage.getItem("bsab-view"); if (saved === "tiles" || saved === "list") currentView = saved; } catch (e) {}
+  function applyView(view) {
+    currentView = view;
+    document.querySelectorAll(".items").forEach(el => el.classList.toggle("tiles", view === "tiles"));
+    document.querySelectorAll(".view-toggle button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+    try { localStorage.setItem("bsab-view", view); } catch (e) {}
+  }
+  document.querySelectorAll(".view-toggle button").forEach(b => b.addEventListener("click", () => applyView(b.dataset.view)));
+
+  /* =====================================================================
+     VALIDATION: what's left before printing
+     ===================================================================== */
+  function collectMissing() {
+    const groups = [];
+    const add = (title, list) => groups.push({ title, list });
+
+    // File details
+    const det = [];
+    if (!getVal("agentName")) det.push({ text: "Agent name", target: "agentName" });
+    if (!getVal("appNumber")) det.push({ text: "Application #", target: "appNumber" });
+    if (!getVal("docDate")) det.push({ text: "Date", target: "docDate" });
+    const named = parties.filter(p => p.name.trim());
+    if (!named.length) det.push({ text: "At least one client name", target: "partyName0" });
+    parties.forEach((p, i) => { if (!p.name.trim() && i > 0) det.push({ text: "Name for added person " + (i + 1), target: "partyName" + i }); });
+    if (!parties.some(p => p.role !== "Guarantor")) det.push({ text: "At least one borrower (not only guarantors)", target: "partiesList" });
+    add("1. File details", det);
+
+    // Notices
+    const nt = NOTICES.filter(n => !$("nt-" + n.id).checked).map(n => {
+      let t = n.html.replace(/<[^>]+>/g, "").split(/[.:]/)[0];
+      if (t.length > 55) t = t.slice(0, 52).replace(/\s+\S*$/, "") + "…";
+      return { text: "Notice: " + t, target: "notice-" + n.id };
+    });
+    add("2. Agent notices", nt);
+
+    // Assessment
+    const as = [];
+    if (!getVal("aPurpose")) as.push({ text: "Purpose of the mortgage", target: "aPurpose" });
+    if (!chipValues("aPriority").length) as.push({ text: "Client's priorities", target: "blkPriorities" });
+    if (!getVal("aLenderType")) as.push({ text: "Recommended: lender type", target: "aLenderType" });
+    if (!getVal("aRateType")) as.push({ text: "Recommended: rate / product type", target: "aRateType" });
+    if (!getVal("aTerm")) as.push({ text: "Recommended: term", target: "aTerm" });
+    const completeAlts = alternatives.filter(a => a.option && a.reason);
+    if (!completeAlts.length) as.push({ text: "At least one option considered, with a reason", target: "blkAlts" });
+    alternatives.forEach((a, i) => { if ((a.option && !a.reason) || (!a.option && a.reason)) as.push({ text: "Finish option row " + (i + 1), target: "blkAlts" }); });
+    if (!chipValues("aSuitable").length) as.push({ text: "Why it's the most suitable option", target: "blkSuitable" });
+    add("3. Assessment summary", as);
+
+    // Sections
+    SECTIONS.forEach(sec => {
+      const list = [];
+      if (sectionActive(sec)) {
+        sec.items.forEach(it => {
+          if (!isVisible(it)) return;
+          if (it.req && !isChecked(it.id)) list.push({ text: it.label, target: "item-" + it.id });
+          if (isChecked(it.id) && it.details) {
+            const v = detailValues(it);
+            it.details.forEach(f => { if (f.required && !v[f.key]) list.push({ text: it.label + ": " + f.label.toLowerCase(), target: "item-" + it.id }); });
+          }
+        });
+        const seen = {};
+        sec.items.forEach(it => {
+          if (!it.group || seen[it.group] || !GROUPS[it.group].required) return;
+          seen[it.group] = true;
+          const members = Object.values(ITEM_INDEX).filter(e => e.item.group === it.group).map(e => e.item);
+          if (!members.some(m => isChecked(m.id))) list.push({ text: "Pick one: " + GROUPS[it.group].label, target: "item-" + members[0].id });
+        });
+        const ocb = $("other-cb-" + sec.key);
+        if (ocb && ocb.checked && !getVal("other-" + sec.key)) list.push({ text: "Other: type the statement or untick it", target: "other-" + sec.key });
+      }
+      add(LETTER_STEPS[sec.key] + ". " + sec.title, list);
+    });
+    return groups;
+  }
+
+  function renderStatus(groups) {
+    const total = groups.reduce((n, g) => n + g.list.length, 0);
+    const sum = $("statusSummary");
+    sum.className = "status-summary " + (total ? "not-ready" : "ready");
+    sum.textContent = total ? total + (total === 1 ? " item left" : " items left") + " before the PDF unlocks" : "Ready to print. Review the preview, then print or save the PDF.";
+    $("statusGroups").innerHTML = groups.map(g =>
+      '<div class="status-group"><div class="status-group-title"><span>' + esc(g.title) + "</span>" +
+        (g.list.length ? "<span>" + g.list.length + "</span>" : '<span class="ok">\u2713</span>') + "</div>" +
+        (g.list.length ? '<ul class="status-list">' + g.list.map(m => '<li><button type="button" data-target="' + esc(m.target) + '">' + esc(m.text) + "</button></li>").join("") + "</ul>" : "") +
+      "</div>"
+    ).join("");
+    const btn = $("btnPrint");
+    btn.disabled = total > 0;
+    $("btnPrintTooltip").textContent = total ? "Complete the " + total + " remaining item" + (total === 1 ? "" : "s") + " listed on the left" : "";
+    // Required pills turn green once ticked
+    document.querySelectorAll("[data-reqpill]").forEach(p => p.classList.toggle("done", isChecked(p.dataset.reqpill)));
+  }
+
+  // Scroll inside the column that holds the element, never the whole page
+  // (on desktop the page itself is a fixed app shell).
+  function scrollToEl(el) {
+    const sc = el.closest("#scrollableSteps, .details-wrap");
+    if (sc && sc.scrollHeight > sc.clientHeight) {
+      const r = el.getBoundingClientRect(), cr = sc.getBoundingClientRect();
+      sc.scrollTo({ top: sc.scrollTop + (r.top - cr.top) - cr.height / 2 + Math.min(r.height, cr.height) / 2, behavior: "smooth" });
+    } else {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+  // Desktop app shell: keep the page itself pinned to the top.
+  window.addEventListener("scroll", () => {
+    if (window.innerWidth >= 1150 && window.scrollY) window.scrollTo(0, 0);
+  });
+
+  $("statusGroups").addEventListener("click", (e) => {
+    const t = e.target.closest("button[data-target]");
+    if (!t) return;
+    const el = $(t.dataset.target);
+    if (!el) return;
+    scrollToEl(el);
+    const flashEl = el.closest(".item, .notice, .field, .assess-block") || el;
+    flashEl.classList.remove("flash"); void flashEl.offsetWidth; flashEl.classList.add("flash");
+    const focusable = el.matches("input, select, textarea") ? el : el.querySelector("input, select, textarea");
+    if (focusable) setTimeout(() => focusable.focus({ preventScroll: true }), 350);
+  });
+
+  /* =====================================================================
+     DOCUMENT (preview = print)
+     ===================================================================== */
+  const ph = (s) => '<span class="ph">[' + esc(s) + "]</span>";
+
+  function buildAssessmentHTML() {
+    const out = [];
+    const purpose = getVal("aPurpose");
+    out.push('<p class="kv"><b>Purpose of this mortgage:</b> ' + (purpose ? esc(purpose) + "." : ph("purpose")) + "</p>");
+    const pr = chipValues("aPriority");
+    out.push('<p class="kv"><b>What matters most to me:</b> ' + (pr.length ? esc(joinList(pr, ", ")) + "." : ph("priorities")) + "</p>");
+
+    const lt = getVal("aLenderType"), rt = getVal("aRateType"), term = getVal("aTerm");
+    const amort = getVal("aAmort"), pos = getVal("aPosition"), ins = getVal("aInsurance"), lender = getVal("aLender");
+    let rec = "";
+    if (lt && rt && term) {
+      const article = /^[aeiou]/i.test(term) ? "an " : "a ";
+      rec = article + esc(term) + " " + esc(rt) + " mortgage" + (pos ? " in " + esc(pos) + " position" : "") + " with " + esc(lt) + (lender ? " (" + esc(lender) + ")" : "");
+      if (amort) rec += ", amortized over " + esc(amort) + " years";
+      if (ins) rec += ", " + esc(ins);
+      rec = rec.charAt(0).toUpperCase() + rec.slice(1) + ".";
+    } else {
+      rec = ph("lender type, rate type and term");
+    }
+    out.push('<p class="kv"><b>Recommended mortgage:</b> ' + rec + "</p>");
+    const figs = [];
+    if (getVal("aAmount")) figs.push("Mortgage amount: " + esc(money(getVal("aAmount"))));
+    if (getVal("aRate")) figs.push("Interest rate: " + esc(getVal("aRate").replace(/%$/, "")) + "%");
+    if (getVal("aMaturity")) figs.push("Maturity date: " + esc(fmtDate(getVal("aMaturity"))));
+    if (figs.length) out.push('<p class="kv">' + figs.join(" &middot; ") + "</p>");
+
+    const alts = alternatives.filter(a => a.option && a.reason);
+    out.push('<p class="kv"><b>Other options considered and why they were not recommended:</b></p>');
+    out.push(alts.length
+      ? '<ul class="sub-ul">' + alts.map(a => "<li>" + esc(a.option) + ": not recommended because " + esc(a.reason) + ".</li>").join("") + "</ul>"
+      : '<ul class="sub-ul"><li>' + ph("at least one option and reason") + "</li></ul>");
+    const su = chipValues("aSuitable");
+    out.push('<p class="kv"><b>Why this is the most suitable option for me:</b> ' + (su.length ? esc(joinList(su, ", ")) + "." : ph("reasons")) + "</p>");
+    return out.join("");
+  }
+
+  function buildDoc() {
+    const agent = getVal("agentName"), licence = getVal("agentLicence"), app = getVal("appNumber"), date = getVal("docDate"), prop = getVal("propertyAddress");
+    const named = parties.filter(p => p.name.trim());
+    const clientList = named.length
+      ? named.map(p => esc(p.name.trim()) + (p.role !== "Borrower" ? " <span style=\"color:#65628a\">(" + esc(p.role.toLowerCase()) + ")</span>" : "")).join("<br>")
+      : ph("client name");
+    const logoSrc = $("logoImg").getAttribute("src");
+
+    let h = "";
+    h += '<div class="doc-head"><img class="doc-logo" alt="" src="' + logoSrc + '" /><div class="doc-title">Borrower Suitability Acknowledgement<small>' + esc(FORM_VERSION) + "</small></div></div>";
+    h += '<table class="doc-meta"><tbody>' +
+      '<tr><td class="k">Client(s)</td><td>' + clientList + "</td></tr>" +
+      '<tr><td class="k">Application #</td><td>' + (app ? esc(app) : ph("application #")) + "</td></tr>" +
+      (prop ? '<tr><td class="k">Property</td><td>' + esc(prop) + "</td></tr>" : "") +
+      '<tr><td class="k">Mortgage agent</td><td>' + (agent ? esc(agent) : ph("agent name")) + (licence ? " &middot; Licence # " + esc(licence) : "") + "</td></tr>" +
+      '<tr><td class="k">Date</td><td>' + (date ? esc(fmtDate(date)) : ph("date")) + "</td></tr>" +
+      "</tbody></table>";
+    h += '<p class="doc-intro">This document records the mortgage recommendation made to me and the information that was explained to me. It is a brokerage record. It supplements, and does not replace, my mortgage documents, the lender\'s commitment, and the separate disclosure forms required in my province. <b>Each person who signs below confirms, for themselves, that the statements that apply to them are true.</b></p>';
+
+    h += "<h3>Assessment summary</h3>" + buildAssessmentHTML();
+
+    SECTIONS.forEach(sec => {
+      if (!sectionActive(sec)) return;
+      const lines = sec.items.filter(it => isChecked(it.id)).map(it => "<li>" + esc(sentenceFor(it)) + "</li>");
+      const ocb = $("other-cb-" + sec.key);
+      const otherText = ocb && ocb.checked ? getVal("other-" + sec.key) : "";
+      if (otherText) lines.push("<li>" + esc(otherText) + "</li>");
+      if (!lines.length) return;
+      h += "<h3>" + esc(sec.title) + "</h3>";
+      if (sec.optional === "guarantor") h += '<p class="lead-in">Each guarantor confirms:</p>';
+      h += "<ul>" + lines.join("") + "</ul>";
+    });
+
+    // Acknowledgement
+    h += '<div class="sig-section"><h3>Client acknowledgement</h3><p class="lead-in">By signing below, I confirm that:</p><ol>' +
+      "<li>I read this document, or it was read or interpreted to me, and I understand it.</li>" +
+      "<li>My agent explained the recommended mortgage, the other options considered, its costs and material risks, and how the brokerage is paid, as set out above.</li>" +
+      "<li>I had the chance to ask questions, and they were answered to my satisfaction.</li>" +
+      "<li>I know I can get independent legal or financial advice before signing, and I was given the opportunity to do so.</li>" +
+      "<li>The information I gave the brokerage about my income, debts, assets, credit, property and plans is true and complete to the best of my knowledge.</li>" +
+      "<li>I will tell the brokerage promptly, in writing, if anything material changes before my mortgage funds (for example my income, job, debts, the property, or the purchase or sale terms). I understand my agent may then need to review the recommendation again.</li>" +
+      "<li>This document confirms what I was told. It does not replace my mortgage documents, the lender's commitment or the separate disclosures I received, and it does not change the lender's terms.</li>" +
+      "<li>I received a copy of this document.</li>" +
+      "</ol>";
+    const signers = parties.length ? parties : [{ name: "", role: "Borrower" }];
+    signers.forEach((p, i) => {
+      h += sigBlock(p.role + (signers.filter(s => s.role === p.role).length > 1 ? " " + (signers.filter((s, j) => s.role === p.role && j <= i).length) : ""), p.name.trim(), "client");
+    });
+    h += "</div>";
+
+    // Agent attestation
+    h += '<div class="sig-section"><h3>Agent attestation</h3><p class="lead-in">I confirm that:</p><ol>' +
+      "<li>I took reasonable steps to understand the client's needs and circumstances, and I assessed the mortgage options available to the client through the brokerage.</li>" +
+      "<li>The statements above are true, plain and not misleading, and they reflect what I explained to the client.</li>" +
+      "<li>Based on the information the client gave me, the recommended mortgage is the most suitable option for the client's needs and circumstances among the options available through the brokerage. Where the client chose a different option, I explained my recommendation and the risks of their choice.</li>" +
+      "<li>I disclosed how the brokerage and I are paid, and any conflict of interest, before the client decided.</li>" +
+      "<li>I gave the client the separate disclosure forms required in their province. This document does not replace them.</li>" +
+      "<li>If I learn of a material change before funding, I will review the recommendation and complete a new acknowledgement.</li>" +
+      "<li>I read and acknowledged each of the brokerage's agent notices for this document before preparing it.</li>" +
+      "</ol>";
+    h += agentSigBlock(agent, licence);
+    h += "</div>";
+    h += '<p class="doc-footnote">Borrower Suitability Acknowledgement &middot; ' + esc(FORM_VERSION) + (app ? " &middot; Application # " + esc(app) : "") + ". This is a brokerage record and does not form part of the mortgage contract.</p>";
+    $("doc").innerHTML = h;
+  }
+
+  function sigBlock(roleLabel, name, kind) {
+    return '<div class="sig-block"><div class="sig-role">' + esc(roleLabel) + "</div>" +
+      '<div class="sig-grid">' +
+        '<div class="sig-field"><div class="sig-line"></div><span>Signature</span></div>' +
+        '<div class="sig-field"><div class="sig-line">' + (name ? esc(name) : "") + "</div><span>Printed name</span></div>" +
+        '<div class="sig-field"><div class="sig-line"></div><span>Date</span></div>' +
+      "</div></div>";
+  }
+  function agentSigBlock(agent, licence) {
+    return '<div class="sig-block"><div class="sig-role">Mortgage agent / broker</div>' +
+      '<div class="sig-grid agent">' +
+        '<div class="sig-field"><div class="sig-line"></div><span>Signature</span></div>' +
+        '<div class="sig-field"><div class="sig-line">' + (agent ? esc(agent) : "") + "</div><span>Printed name</span></div>" +
+        '<div class="sig-field"><div class="sig-line"></div><span>Date</span></div>' +
+        '<div class="sig-field"><div class="sig-line">' + (licence ? esc(licence) : "") + "</div><span>Licence #</span></div>" +
+        '<div class="sig-field" style="grid-column: span 2"><div class="sig-line">' + esc(BROKERAGE_NAME) + "</div><span>Brokerage</span></div>" +
+      "</div></div>";
+  }
+
+  /* =====================================================================
+     MAIN UPDATE LOOP
+     ===================================================================== */
+  function onChange() {
+    dirty = true;
+    const groups = collectMissing();
+    renderStatus(groups);
+    buildDoc();
+  }
+
+  // Warn before closing the tab with unsaved work (nothing is stored).
+  window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  /* =====================================================================
+     PRINT: only from an actual click on the button (no links, no auto-print)
+     ===================================================================== */
+  let savedTitle = document.title;
+  function setPrintChrome() {
+    const app = getVal("appNumber");
+    const first = parties.find(p => p.name.trim());
+    const last = first ? first.name.trim().split(/\s+/).slice(-1)[0] : "Client";
+    const safe = (s) => s.replace(/[^A-Za-z0-9-]+/g, "");
+    savedTitle = document.title;
+    document.title = "Suitability_" + safe(last) + (app ? "_" + safe(app) : "") + "_" + (getVal("docDate") || todayISO());
+    const footerLeft = ("Borrower Suitability Acknowledgement" + (app ? " \u00b7 Application # " + app : "")).replace(/["\\]/g, "");
+    $("printPageStyle").textContent =
+      '@page { @bottom-left { content: "' + footerLeft + '"; font: 8pt "Open Sans", sans-serif; color: #65628a; } ' +
+      '@bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Open Sans", sans-serif; color: #65628a; } }';
+  }
+  function clearPrintChrome() { document.title = savedTitle; }
+
+  $("btnPrint").addEventListener("click", () => {
+    const groups = collectMissing();
+    if (groups.some(g => g.list.length)) { renderStatus(groups); return; }
+    buildDoc();
+    setPrintChrome();
+    window.print();
+  });
+  window.addEventListener("afterprint", clearPrintChrome);
+
+  /* =====================================================================
+     RESET
+     ===================================================================== */
+  function resetAll() {
+    ["agentName", "agentLicence", "appNumber", "propertyAddress"].forEach(id => { $(id).value = ""; });
+    $("docDate").value = todayISO();
+    parties = [{ name: "", role: "Borrower" }];
+    alternatives = [{ option: "", reason: "" }];
+    sectionOn.private = false; sectionOn.renewal = false;
+    renderParties();
+    renderNotices();
+    renderAssessment();
+    renderSections();
+    updateChipLimits();
+    onChange();
+    dirty = false;
+    $("scrollableSteps").scrollTop = 0;
+  }
+  $("btnReset").addEventListener("click", () => {
+    if (dirty && !confirm("Clear everything and start a new document?")) return;
+    resetAll();
+  });
+
+  ["agentName", "agentLicence", "appNumber", "docDate", "propertyAddress"].forEach(id => $(id).addEventListener("input", onChange));
+
+  resetAll();
+});
+</script>
+</body>
+</html>
